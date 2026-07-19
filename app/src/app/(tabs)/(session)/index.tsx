@@ -20,7 +20,7 @@ import { selectCurrentSession, setCurrentSession } from '@/store/current-session
 import { encryptAndShare, publishUnpublishedSessions } from '@/store/feed';
 import { fetchUpcomingSessions, selectActiveProgram } from '@/store/program';
 import { setEditingSession } from '@/store/session-editor';
-import { executeRemoteBackup } from '@/store/settings';
+import { executePlanSync, executeRemoteBackup } from '@/store/settings';
 import { LocalDate } from '@js-joda/core';
 import { T, useTranslate } from '@tolgee/react';
 import { Stack, useFocusEffect, useRouter } from 'expo-router';
@@ -236,6 +236,7 @@ export default function Index() {
     dispatch(fetchUpcomingSessions());
     dispatch(publishUnpublishedSessions());
     dispatch(executeRemoteBackup({}));
+    dispatch(executePlanSync({}));
   });
 
   const createFreeformSession = () => {

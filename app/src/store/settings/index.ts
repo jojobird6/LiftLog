@@ -29,6 +29,7 @@ interface SettingsState {
   showPostWorkoutSummary: boolean;
   welcomeWizardCompleted: boolean;
   remoteBackupSettings: RemoteBackupSettings;
+  planSyncSettings: PlanSyncSettings;
   lastBackup: RemoteData<LastBackup, string>;
   backupReminder: boolean;
   colorSchemeSeed: ColorSchemeSeed;
@@ -43,6 +44,15 @@ interface RemoteBackupSettings {
   endpoint: string;
   apiKey: string;
   includeFeedAccount: boolean;
+}
+
+export interface PlanSyncSettings {
+  endpoint: string;
+  apiKey: string;
+  /** The saved program the subscription updates in place. Set on first successful sync. */
+  subscribedProgramId: string | undefined;
+  /** Hash of the last synced plan file, so unchanged fetches are no-ops. */
+  lastSyncedPlanHash: string | undefined;
 }
 
 const initialState: SettingsState = {
@@ -64,6 +74,12 @@ const initialState: SettingsState = {
     endpoint: '',
     apiKey: '',
     includeFeedAccount: false,
+  },
+  planSyncSettings: {
+    endpoint: '',
+    apiKey: '',
+    subscribedProgramId: undefined,
+    lastSyncedPlanHash: undefined,
   },
   lastBackup: RemoteData.notAsked(),
   backupReminder: true,
@@ -123,6 +139,9 @@ const settingsSlice = createSlice({
     setRemoteBackupSettings(state, action: PayloadAction<RemoteBackupSettings>) {
       state.remoteBackupSettings = action.payload;
     },
+    setPlanSyncSettings(state, action: PayloadAction<PlanSyncSettings>) {
+      state.planSyncSettings = action.payload;
+    },
     setProToken(state, action: PayloadAction<string | undefined>) {
       state.proToken = action.payload;
     },
@@ -170,6 +189,11 @@ export const executeRemoteBackup = createAction<{
 
 export const remoteBackupSucceeded = createAction('remoteBackupSucceeded');
 
+export const executePlanSync = createAction<{
+  settings?: PlanSyncSettings;
+  force?: boolean;
+}>('executePlanSync');
+
 export const {
   setIsHydrated,
   setUseImperialUnits,
@@ -182,6 +206,7 @@ export const {
   setCrashReportsEnabled,
   setWelcomeWizardCompleted,
   setRemoteBackupSettings,
+  setPlanSyncSettings,
   setLastBackup,
   setBackupReminder,
   setColorSchemeSeed,

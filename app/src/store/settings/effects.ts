@@ -11,6 +11,7 @@ import {
   setKeepScreenAwakeDuringWorkout,
   setLastBackup,
   setNotesExpandedByDefault,
+  setPlanSyncSettings,
   setPreferredLanguage,
   setProToken,
   setRemoteBackupSettings,
@@ -28,6 +29,7 @@ import {
 import { addExportBackupEffects } from '@/store/settings/export-backup-effects';
 import { addExportPlaintextEffects } from '@/store/settings/export-plaintext-effects';
 import { addImportBackupEffects } from '@/store/settings/import-backup-effects';
+import { addPlanSyncEffects } from '@/store/settings/plan-sync-effects';
 import { addRemoteBackupEffects } from '@/store/settings/remote-backup-effects';
 import Purchases from 'react-native-purchases';
 import { I18nManager, Platform } from 'react-native';
@@ -54,6 +56,7 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
         crashReportsEnabled,
         welcomeWizardCompleted,
         remoteBackupSettings,
+        planSyncSettings,
         lastSuccessfulRemoteBackupHash,
         lastBackupTime,
         backupReminder,
@@ -76,6 +79,7 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
         preferenceService.getCrashReportsEnabled(),
         preferenceService.getWelcomeWizardCompleted(),
         preferenceService.getRemoteBackupSettings(),
+        preferenceService.getPlanSyncSettings(),
         preferenceService.getLastSuccessfulRemoteBackupHash(),
         preferenceService.getLastBackupTime(),
         preferenceService.getBackupReminder(),
@@ -99,6 +103,7 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
       dispatch(setCrashReportsEnabled(crashReportsEnabled));
       dispatch(setWelcomeWizardCompleted(welcomeWizardCompleted));
       dispatch(setRemoteBackupSettings(remoteBackupSettings));
+      dispatch(setPlanSyncSettings(planSyncSettings));
       dispatch(setPreferredLanguage(preferenceService.getPreferredLanguage()));
       dispatch(
         setLastBackup(
@@ -237,6 +242,11 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
       await preferenceService.setRemoteBackupSettings(action.payload);
     }
   });
+  addEffect(setPlanSyncSettings, async (action, { stateAfterReduce, extra: { preferenceService } }) => {
+    if (stateAfterReduce.settings.isHydrated) {
+      await preferenceService.setPlanSyncSettings(action.payload);
+    }
+  });
   addEffect(setProToken, async (action, { stateAfterReduce, extra: { preferenceService } }) => {
     if (stateAfterReduce.settings.isHydrated) {
       await preferenceService.setProToken(action.payload);
@@ -281,4 +291,5 @@ export function applySettingsEffects(addEffect: AddEffectFn) {
   addExportBackupEffects(addEffect);
   addImportBackupEffects(addEffect);
   addRemoteBackupEffects(addEffect);
+  addPlanSyncEffects(addEffect);
 }
