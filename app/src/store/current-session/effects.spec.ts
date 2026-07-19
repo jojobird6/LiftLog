@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { OffsetDateTime, ZoneOffset } from '@js-joda/core';
+import { LocalDate, OffsetDateTime, ZoneOffset } from '@js-joda/core';
 import {
   initializeCurrentSessionStateSlice,
   setCurrentSession,
@@ -641,15 +641,22 @@ describe('current-session effects', () => {
       const hydrated = EmptySession.with({ id: 'hydrated' });
       const hydrateSessionFromBlueprint = vi.fn().mockReturnValue(hydrated);
       const blueprint = new SessionBlueprint('Test', [makeWeightedBlueprint()], '');
+      const lastEdited = LocalDate.of(2026, 7, 15);
       const testBed = createAddEffectTestBed({
-        initialState: { storedSessions: { latestExercises: {} } } as Partial<RootState>,
+        initialState: {
+          storedSessions: { latestExercises: {} },
+          program: {
+            activePlanId: 'plan-id',
+            savedPrograms: { 'plan-id': { name: 'Plan', sessions: [blueprint], lastEdited } },
+          },
+        } as Partial<RootState>,
         services: { keyValueStore: makeKeyValueStore(), sessionService: { hydrateSessionFromBlueprint } },
       });
       applyCurrentSessionEffects(testBed.addEffect);
 
       await testBed.dispatchHandled(setCurrentSessionFromBlueprint({ target: 'workoutSession', blueprint }));
 
-      expect(hydrateSessionFromBlueprint).toHaveBeenCalledWith(blueprint, {});
+      expect(hydrateSessionFromBlueprint).toHaveBeenCalledWith(blueprint, {}, lastEdited);
       expect(testBed.getDispatchedAction(setCurrentSession).payload).toEqual({
         target: 'workoutSession',
         session: hydrated,

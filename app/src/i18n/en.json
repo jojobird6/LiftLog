@@ -80,6 +80,7 @@
   "exercise.remove_from_workout.confirm.body": "This will remove the exercise <em>{exercise}</em> from <em>{session}</em>.",
   "exercise.max_reps.label": "Max",
   "exercise.min_reps.label": "Min",
+  "exercise.prescribed_weights.label": "Prescribed weights",
   "exercise.reps.label": "Reps",
   "exercise.resistance.label": "Resistance",
   "exercise.rest_between_sets.label": "Rest between sets",

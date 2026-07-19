@@ -32,6 +32,13 @@
     },
     "progressiveOverload": {
       "$ref": "./ProgressiveOverload.json"
+    },
+    "prescribedWeights": {
+      "type": "array",
+      "items": {
+        "$ref": "./Weight.json"
+      },
+      "description": "Optional prescribed weight per set, e.g. from a coach's plan. Index-aligned with `sets`; when shorter, the last entry applies to the remaining sets. Prefills a workout when the exercise has no history, or when the plan was edited after the exercise was last performed (\"the plan wins when newer\"); afterwards the usual history-based prefill and progressive overload resume."
     }
   },
   "required": [

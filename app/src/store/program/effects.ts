@@ -101,7 +101,8 @@ export function applyProgramEffects(addEffect: AddEffectFn) {
       await yieldToEventLoop();
 
       const state = getState();
-      const sessionBlueprints = selectActiveProgram(state).sessions;
+      const activeProgram = selectActiveProgram(state);
+      const sessionBlueprints = activeProgram.sessions;
       const numberOfUpcomingSessions = sessionBlueprints.length;
 
       if (signal.aborted) {
@@ -110,7 +111,7 @@ export function applyProgramEffects(addEffect: AddEffectFn) {
       await yieldToEventLoop();
 
       const sessions = await AsyncStream.from(
-        sessionService.getUpcomingSessions(sessionBlueprints, selectLatestExercises(state)),
+        sessionService.getUpcomingSessions(sessionBlueprints, selectLatestExercises(state), activeProgram.lastEdited),
       )
         .takeWhile(() => !signal.aborted)
         .take(numberOfUpcomingSessions)

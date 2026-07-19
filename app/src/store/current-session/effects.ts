@@ -177,6 +177,7 @@ export function applyCurrentSessionEffects(addEffect: AddEffectFn) {
       const session = sessionService.hydrateSessionFromBlueprint(
         action.payload.blueprint,
         selectLatestExercises(stateAfterReduce),
+        stateAfterReduce.program.savedPrograms[stateAfterReduce.program.activePlanId]?.lastEdited,
       );
       dispatch(setCurrentSession({ session, target: action.payload.target }));
     },

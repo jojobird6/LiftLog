@@ -1,4 +1,5 @@
 import type { LocalDateJSON, DurationJSON, BigNumberJSON } from '@/models/storage/versions/libs';
+import type { WeightJSON } from '@/models/storage/versions/libs/weight';
 
 export interface ProgramBlueprintJSON {
   version: 3;
@@ -89,6 +90,14 @@ export interface WeightedExerciseBlueprintJSON {
    */
   link: string;
   progressiveOverload: ProgressiveOverloadJSON;
+  /**
+   * Optional prescribed weight per set, e.g. from a coach's plan. Index-aligned
+   * with `sets`; when shorter, the last entry applies to the remaining sets.
+   * Prefills a workout when the exercise has no history, or when the plan was
+   * edited after the exercise was last performed ("the plan wins when newer");
+   * afterwards the usual history-based prefill and progressive overload resume.
+   */
+  prescribedWeights?: WeightJSON[];
 }
 
 export interface RepsTargetJSON {

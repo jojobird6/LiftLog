@@ -23,6 +23,7 @@ import {
   toLocalDateJSON,
 } from '../storage/versions/latest';
 import { RecordedWeightedExercise } from '@/models/session-models';
+import { Weight } from '@/models/weight';
 import { assertUnreachable } from '@/utils/assert-unreachable';
 
 export interface ProgramBlueprintPOJO {
@@ -550,6 +551,13 @@ function repsConfigKey(config: RepsConfig): string {
     .exhaustive();
 }
 
+function prescribedWeightsEqual(a: Weight[] | undefined, b: Weight[] | undefined): boolean {
+  if (!a || !b) {
+    return a === b;
+  }
+  return a.length === b.length && a.every((w, i) => w.equals(b[i]!));
+}
+
 function resizeRepsTargets(targets: RepsTarget[], length: number): RepsTarget[] {
   if (targets.length >= length) {
     return targets.slice(0, length);
@@ -570,6 +578,7 @@ export class WeightedExerciseBlueprint {
     readonly supersetWithNext: boolean,
     readonly notes: string,
     readonly link: string,
+    readonly prescribedWeights?: Weight[],
   ) {}
 
   static empty() {
@@ -595,6 +604,7 @@ export class WeightedExerciseBlueprint {
       json.supersetWithNext,
       json.notes,
       json.link,
+      json.prescribedWeights?.map(Weight.fromJSON),
     );
   }
 
@@ -606,6 +616,11 @@ export class WeightedExerciseBlueprint {
       .exhaustive();
   }
 
+  /** The plan's prescribed weight for a set, the last entry covering any extra sets. */
+  prescribedWeightForSet(index: number): Weight | undefined {
+    return this.prescribedWeights?.[index] ?? this.prescribedWeights?.at(-1);
+  }
+
   withSets(value: number): WeightedExerciseBlueprint {
     const sets = Math.max(value, 1);
     return this.with({
@@ -614,6 +629,7 @@ export class WeightedExerciseBlueprint {
         this.repsConfig.type === 'perSet'
           ? { type: 'perSet', targets: resizeRepsTargets(this.repsConfig.targets, sets) }
           : this.repsConfig,
+      prescribedWeights: this.prescribedWeights?.slice(0, sets),
     });
   }
 
@@ -652,7 +668,8 @@ export class WeightedExerciseBlueprint {
       this.restBetweenSets.failureRest.equals(other.restBetweenSets.failureRest) &&
       this.supersetWithNext === other.supersetWithNext &&
       this.notes === other.notes &&
-      this.link === other.link
+      this.link === other.link &&
+      prescribedWeightsEqual(this.prescribedWeights, other.prescribedWeights)
     );
   }
 
@@ -667,6 +684,7 @@ export class WeightedExerciseBlueprint {
       supersetWithNext: this.supersetWithNext,
       notes: this.notes,
       link: this.link,
+      prescribedWeights: this.prescribedWeights?.map((w) => w.toJSON()),
     };
   }
 
@@ -680,6 +698,7 @@ export class WeightedExerciseBlueprint {
       other.supersetWithNext ?? this.supersetWithNext,
       other.notes ?? this.notes,
       other.link ?? this.link,
+      'prescribedWeights' in other ? other.prescribedWeights : this.prescribedWeights,
     );
   }
 }

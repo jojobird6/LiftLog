@@ -1,4 +1,5 @@
 import FixedIncrementer from '@/components/presentation/foundation/editors/fixed-incrementer';
+import { WeightEditor } from '@/components/presentation/foundation/editors/weight-editor';
 import { FormRow } from '@/components/presentation/foundation/form-row';
 import RestFormat from '@/components/presentation/foundation/rest-format';
 import SegmentedPicker from '@/components/presentation/foundation/segmented-picker';
@@ -12,9 +13,12 @@ import {
 import { SharedFieldsEditor } from '@/components/presentation/workout-editor/shared-fields-editor';
 import { spacing, useAppTheme } from '@/hooks/useAppTheme';
 import { ExerciseBlueprint, RepsConfig, RepsType, WeightedExerciseBlueprint } from '@/models/blueprint-models';
+import { Weight } from '@/models/weight';
+import { usePreferredWeightUnit } from '@/hooks/usePreferredWeightUnit';
 import { useAppSelector } from '@/store';
 import { ExtractType } from '@/utils/extract-type';
 import { useTranslate } from '@tolgee/react';
+import BigNumber from 'bignumber.js';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -28,12 +32,26 @@ export function WeightedExerciseEditor({
   const { t } = useTranslate();
   const { colors } = useAppTheme();
   const restTimersEnabled = useAppSelector((x) => x.settings.restTimersEnabled);
+  const preferredWeightUnit = usePreferredWeightUnit();
   const [restDialogOpen, setRestDialogOpen] = useState(false);
 
   const mode = exercise.repsConfig.type;
 
   const setSets = (value: number) => {
     updateExercise(exercise.withSets(value));
+  };
+
+  const togglePrescribedWeights = (enabled: boolean) => {
+    updateExercise(
+      exercise.with({
+        prescribedWeights: enabled
+          ? Array.from(
+              { length: exercise.sets },
+              (_, i) => exercise.prescribedWeightForSet(i) ?? new Weight(0, preferredWeightUnit),
+            )
+          : undefined,
+      }),
+    );
   };
 
   const setMode = (next: RepsType) => {
@@ -122,6 +140,14 @@ export function WeightedExerciseEditor({
               testID="exercise-superset"
               onValueChange={(supersetWithNext) => updateExercise({ supersetWithNext })}
             />,
+            <SegmentedListSwitch
+              key={4}
+              label={t('exercise.prescribed_weights.label')}
+              icon={'monitorWeight'}
+              value={!!exercise.prescribedWeights}
+              testID="exercise-prescribed-weights"
+              onValueChange={togglePrescribedWeights}
+            />,
             <SegmentListFormElement
               key={3}
               label={t('exercise.progressive_overload.label')}
@@ -143,6 +169,42 @@ export function WeightedExerciseEditor({
           renderItem={(i) => i}
         />
       </FormRow>
+
+      {exercise.prescribedWeights && (
+        <FormRow>
+          <PrescribedWeightsEditor
+            weights={exercise.prescribedWeights}
+            increment={exercise.progressiveOverload.weightIncrement}
+            setWeights={(prescribedWeights) => updateExercise(exercise.with({ prescribedWeights }))}
+          />
+        </FormRow>
+      )}
+    </View>
+  );
+}
+
+function PrescribedWeightsEditor({
+  weights,
+  increment,
+  setWeights,
+}: {
+  weights: Weight[];
+  increment: BigNumber;
+  setWeights: (weights: Weight[]) => void;
+}) {
+  const { t } = useTranslate();
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing[4] }}>
+      {weights.map((weight, index) => (
+        <View key={index} style={{ flexGrow: 1, flexBasis: '25%', minWidth: spacing[16] }}>
+          <WeightEditor
+            label={t('exercise.set_number.label', { number: index + 1 })}
+            weight={weight}
+            increment={increment}
+            updateWeight={(w) => setWeights(weights.map((existing, i) => (i === index ? w : existing)))}
+          />
+        </View>
+      ))}
     </View>
   );
 }

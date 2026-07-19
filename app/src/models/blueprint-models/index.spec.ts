@@ -562,4 +562,43 @@ describe('WeightedExerciseBlueprint rep schemes', () => {
       expect(fixed.withSets(-5).sets).toBe(1);
     });
   });
+
+  // ---------------------------------------------------------------------------
+  // Prescribed weights
+  // ---------------------------------------------------------------------------
+  describe('prescribedWeights', () => {
+    const prescribed = WeightedExerciseBlueprint.empty().with({
+      prescribedWeights: [kg(60), kg(70), kg(80)],
+    });
+
+    it('round-trips through JSON', () => {
+      const revived = WeightedExerciseBlueprint.fromJSON(prescribed.toJSON());
+      expect(revived.equals(prescribed)).toBe(true);
+      expect(revived.prescribedWeights?.map((w) => w.value.toNumber())).toEqual([60, 70, 80]);
+    });
+
+    it('omits the field from JSON when unset', () => {
+      expect(WeightedExerciseBlueprint.empty().toJSON().prescribedWeights).toBeUndefined();
+    });
+
+    it('is considered by equals', () => {
+      expect(prescribed.equals(WeightedExerciseBlueprint.empty())).toBe(false);
+      expect(prescribed.equals(prescribed.with({ prescribedWeights: [kg(60), kg(70), kg(85)] }))).toBe(false);
+      expect(prescribed.equals(prescribed.with({ prescribedWeights: [kg(60), kg(70), kg(80)] }))).toBe(true);
+    });
+
+    it('can be cleared through with()', () => {
+      expect(prescribed.with({ prescribedWeights: undefined }).prescribedWeights).toBeUndefined();
+    });
+
+    it('covers extra sets with the last entry', () => {
+      expect(prescribed.prescribedWeightForSet(1)).toEqual(kg(70));
+      expect(prescribed.prescribedWeightForSet(7)).toEqual(kg(80));
+      expect(WeightedExerciseBlueprint.empty().prescribedWeightForSet(0)).toBeUndefined();
+    });
+
+    it('truncates when the set count shrinks', () => {
+      expect(prescribed.withSets(2).prescribedWeights?.map((w) => w.value.toNumber())).toEqual([60, 70]);
+    });
+  });
 });

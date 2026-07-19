@@ -1,10 +1,20 @@
 import { describe, it, expect } from 'vitest';
 import Enumerable from 'linq';
+import { LocalDate, OffsetDateTime, ZoneOffset } from '@js-joda/core';
 import { SessionService } from '@/services/session-service';
 import { ProgressRepository } from '@/services/progress-repository';
-import { SessionBlueprint } from '@/models/blueprint-models';
-import { Session } from '@/models/session-models';
+import {
+  IncreaseAllEvenlyProgressiveOverload,
+  KeyedExerciseBlueprint,
+  NoProgressiveOverload,
+  Rest,
+  SessionBlueprint,
+  WeightedExerciseBlueprint,
+} from '@/models/blueprint-models';
+import { PotentialSet, RecordedSet, RecordedWeightedExercise, Session } from '@/models/session-models';
+import { Weight } from '@/models/weight';
 import type { RootState } from '@/store';
+import BigNumber from 'bignumber.js';
 
 function makeState(overrides?: { workoutSession?: Session; orderedSessions?: Session[] }): RootState {
   return {
@@ -100,5 +110,138 @@ describe('SessionService.getUpcomingSessions', () => {
     const plan = [bp('A'), bp('B')];
     const upcoming = await collect(makeService(makeState()).getUpcomingSessions(plan, {}), 6);
     expect(new Set(upcoming.map((s) => s.id)).size).toBe(upcoming.length);
+  });
+});
+
+function lb(value: number) {
+  return new Weight(value, 'pounds');
+}
+
+function weightedBp(prescribedWeights: Weight[] | undefined, sets = 3) {
+  return new WeightedExerciseBlueprint(
+    'Bench',
+    sets,
+    { type: 'fixed', reps: 10 },
+    new IncreaseAllEvenlyProgressiveOverload(new BigNumber(5)),
+    Rest.medium,
+    false,
+    '',
+    '',
+    prescribedWeights,
+  );
+}
+
+/** A fully successful recorded Bench at the given weight, performed on the given date. */
+function recordedHistory(exercise: WeightedExerciseBlueprint, weight: Weight, performedOn: LocalDate) {
+  const completionDateTime = OffsetDateTime.of(performedOn.atTime(10, 0), ZoneOffset.UTC);
+  const recorded = new RecordedWeightedExercise(
+    exercise,
+    Array.from({ length: exercise.sets }, () => new PotentialSet(new RecordedSet(10, completionDateTime), weight)),
+    undefined,
+  );
+  return { [KeyedExerciseBlueprint.fromExerciseBlueprint(exercise).toString()]: recorded };
+}
+
+function firstExercise(session: Session): RecordedWeightedExercise {
+  return session.recordedExercises[0] as RecordedWeightedExercise;
+}
+
+function prefilledWeights(session: Session) {
+  return firstExercise(session).potentialSets.map((s) => s.weight.value.toNumber());
+}
+
+describe('SessionService prescribed weight prefill', () => {
+  const service = makeService(makeState());
+
+  it('prefills prescribed weights when the exercise has no history', () => {
+    const exercise = weightedBp([lb(100), lb(110), lb(120)]);
+    const session = service.hydrateSessionFromBlueprint(new SessionBlueprint('Push', [exercise], ''), {});
+
+    expect(prefilledWeights(session)).toEqual([100, 110, 120]);
+    expect(firstExercise(session).potentialSets[0]!.weight.unit).toBe('pounds');
+  });
+
+  it('covers extra sets with the last prescribed weight', () => {
+    const exercise = weightedBp([lb(100)], 3);
+    const session = service.hydrateSessionFromBlueprint(new SessionBlueprint('Push', [exercise], ''), {});
+
+    expect(prefilledWeights(session)).toEqual([100, 100, 100]);
+  });
+
+  it('prefers prescribed weights over history when the plan is newer', () => {
+    const exercise = weightedBp([lb(100), lb(100), lb(100)]);
+    const history = recordedHistory(exercise, lb(80), LocalDate.of(2026, 7, 10));
+    const session = service.hydrateSessionFromBlueprint(
+      new SessionBlueprint('Push', [exercise], ''),
+      history,
+      LocalDate.of(2026, 7, 15),
+    );
+
+    // The plan's weights win outright: no progressive overload on top.
+    expect(prefilledWeights(session)).toEqual([100, 100, 100]);
+  });
+
+  it('prefers history (plus progressive overload) when the plan is not newer', () => {
+    const exercise = weightedBp([lb(100), lb(100), lb(100)]);
+    const history = recordedHistory(exercise, lb(80), LocalDate.of(2026, 7, 15));
+    const session = service.hydrateSessionFromBlueprint(
+      new SessionBlueprint('Push', [exercise], ''),
+      history,
+      LocalDate.of(2026, 7, 15),
+    );
+
+    expect(prefilledWeights(session)).toEqual([85, 85, 85]);
+  });
+
+  it('prefers history when no plan edit date is known', () => {
+    const exercise = weightedBp([lb(100), lb(100), lb(100)]);
+    const history = recordedHistory(exercise, lb(80), LocalDate.of(2026, 7, 15));
+    const session = service.hydrateSessionFromBlueprint(new SessionBlueprint('Push', [exercise], ''), history);
+
+    expect(prefilledWeights(session)).toEqual([85, 85, 85]);
+  });
+
+  it('keeps the existing behaviour when no weights are prescribed', () => {
+    const exercise = weightedBp(undefined);
+    const noHistory = service.hydrateSessionFromBlueprint(new SessionBlueprint('Push', [exercise], ''), {});
+    expect(prefilledWeights(noHistory)).toEqual([0, 0, 0]);
+
+    const history = recordedHistory(exercise, lb(80), LocalDate.of(2026, 7, 10));
+    const withHistory = service.hydrateSessionFromBlueprint(
+      new SessionBlueprint('Push', [exercise], ''),
+      history,
+      LocalDate.of(2026, 7, 15),
+    );
+    expect(prefilledWeights(withHistory)).toEqual([85, 85, 85]);
+  });
+
+  it('does not use prescribed weights for progressive overload sessions after they applied once', () => {
+    // After the lifter performs the prescribed session, the next one builds on
+    // history again: prescription applied on the 16th, next session overloads it.
+    const exercise = weightedBp([lb(100), lb(100), lb(100)], 3);
+    const history = recordedHistory(exercise, lb(100), LocalDate.of(2026, 7, 16));
+    const session = service.hydrateSessionFromBlueprint(
+      new SessionBlueprint('Push', [exercise], ''),
+      history,
+      LocalDate.of(2026, 7, 15),
+    );
+
+    expect(prefilledWeights(session)).toEqual([105, 105, 105]);
+  });
+
+  it('reverts to no progressive overload for a NoProgressiveOverload exercise', () => {
+    const exercise = new WeightedExerciseBlueprint(
+      'Bench',
+      2,
+      { type: 'fixed', reps: 10 },
+      new NoProgressiveOverload(),
+      Rest.medium,
+      false,
+      '',
+      '',
+      [lb(100), lb(110)],
+    );
+    const session = service.hydrateSessionFromBlueprint(new SessionBlueprint('Push', [exercise], ''), {});
+    expect(prefilledWeights(session)).toEqual([100, 110]);
   });
 });

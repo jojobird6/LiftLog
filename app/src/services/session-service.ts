@@ -28,6 +28,7 @@ export class SessionService {
   async *getUpcomingSessions(
     sessionBlueprints: SessionBlueprint[],
     latestExercises: Record<string, RecordedExercise | undefined>, // KeyedExerciseBlueprint -> Exercise
+    planLastEdited?: LocalDate,
   ): AsyncIterableIterator<Session> {
     const currentState = this.getState();
     const currentSession = currentState.currentSession.workoutSession;
@@ -47,7 +48,7 @@ export class SessionService {
     // resolving to the first one and never advancing past it.
     let index: number;
     if (!latestSession) {
-      latestSession = this.createNewSession(firstSessionBlueprint, latestExercises);
+      latestSession = this.createNewSession(firstSessionBlueprint, latestExercises, planLastEdited);
       index = 0;
       yield latestSession;
     } else {
@@ -56,7 +57,7 @@ export class SessionService {
 
     while (true) {
       index = (index + 1) % sessionBlueprints.length;
-      latestSession = this.createNewSession(sessionBlueprints[index]!, latestExercises).with({
+      latestSession = this.createNewSession(sessionBlueprints[index]!, latestExercises, planLastEdited).with({
         bodyweight: latestSession.bodyweight,
       });
       yield latestSession;
@@ -66,8 +67,9 @@ export class SessionService {
   public hydrateSessionFromBlueprint(
     blueprint: SessionBlueprint,
     latestExercises: Record<string, RecordedExercise | undefined>, // KeyedExerciseBlueprint -> Exercise
+    planLastEdited?: LocalDate,
   ): Session {
-    return this.createNewSession(blueprint, latestExercises);
+    return this.createNewSession(blueprint, latestExercises, planLastEdited);
   }
 
   private createNewSession(
@@ -76,6 +78,7 @@ export class SessionService {
       string, //KeyedExerciseBlueprint,
       RecordedExercise | undefined
     >,
+    planLastEdited?: LocalDate,
   ): Session {
     // oxlint-disable-next-line typescript/no-this-alias
     const $this = this;
@@ -93,8 +96,24 @@ export class SessionService {
         });
       }
       const weightedLastExercise = lastExercise instanceof RecordedWeightedExercise ? lastExercise : undefined;
+      // A prescribed weight from the plan wins when the exercise has no completed
+      // history, or when the plan was edited after the exercise was last performed
+      // (e.g. a coach pushed new weights). Afterwards the usual history-based
+      // prefill and progressive overload take over again.
+      const lastPerformed = weightedLastExercise?.latestTime?.toLocalDate();
+      const usePrescribedWeights =
+        !!e.prescribedWeights?.length && (!lastPerformed || (planLastEdited?.isAfter(lastPerformed) ?? false));
       const potentialSets: PotentialSet[] = match(weightedLastExercise)
         .returnType<PotentialSet[]>()
+        .when(
+          () => usePrescribedWeights,
+          () =>
+            Array.from(
+              { length: e.sets },
+              (_, i) =>
+                new PotentialSet(undefined, e.prescribedWeightForSet(i) ?? new Weight(0, $this.getDefaultWeightUnit())),
+            ),
+        )
         .with(undefined, () =>
           Array.from(
             { length: e.sets },
@@ -103,7 +122,7 @@ export class SessionService {
         )
         .otherwise((x) => x.potentialSets.map((x) => new PotentialSet(undefined, x.weight)));
       let newExercise = new RecordedWeightedExercise(e, potentialSets, undefined);
-      if (weightedLastExercise?.isSuccessForProgressiveOverload) {
+      if (!usePrescribedWeights && weightedLastExercise?.isSuccessForProgressiveOverload) {
         newExercise = newExercise.blueprint.progressiveOverload.applyProgressiveOverload(newExercise);
       }
 
