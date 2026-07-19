@@ -9,6 +9,13 @@ export interface RemoteBackupSettings {
   includeFeedAccount: boolean;
 }
 
+export interface PlanSyncSettings {
+  endpoint: string;
+  apiKey: string;
+  subscribedProgramId: string | undefined;
+  lastSyncedPlanHash: string | undefined;
+}
+
 function toBooleanString(val: boolean | undefined) {
   return val ? 'True' : 'False';
 }
@@ -135,6 +142,30 @@ export class PreferenceService {
       'remoteBackupSettings.IncludeFeedAccount',
       toBooleanString(settings.includeFeedAccount),
     );
+  }
+
+  async getPlanSyncSettings(): Promise<PlanSyncSettings> {
+    const [endpoint, apiKey, subscribedProgramId, lastSyncedPlanHash] = await Promise.all([
+      this.keyValueStore.getItem('planSyncSettings.Endpoint'),
+      this.keyValueStore.getItem('planSyncSettings.ApiKey'),
+      this.keyValueStore.getItem('planSyncSettings.SubscribedProgramId'),
+      this.keyValueStore.getItem('planSyncSettings.LastSyncedPlanHash'),
+    ]);
+    return {
+      endpoint: endpoint ?? '',
+      apiKey: apiKey ?? '',
+      subscribedProgramId: subscribedProgramId || undefined,
+      lastSyncedPlanHash: lastSyncedPlanHash || undefined,
+    };
+  }
+
+  async setPlanSyncSettings(settings: PlanSyncSettings): Promise<void> {
+    await Promise.all([
+      this.keyValueStore.setItem('planSyncSettings.Endpoint', settings.endpoint),
+      this.keyValueStore.setItem('planSyncSettings.ApiKey', settings.apiKey),
+      this.keyValueStore.setItem('planSyncSettings.SubscribedProgramId', settings.subscribedProgramId ?? ''),
+      this.keyValueStore.setItem('planSyncSettings.LastSyncedPlanHash', settings.lastSyncedPlanHash ?? ''),
+    ]);
   }
 
   async setLastSuccessfulRemoteBackupHash(hash: string): Promise<void> {

@@ -58,6 +58,12 @@ export default function BackupAndRestorePage() {
           onPress={() => push('/settings/backup-and-restore/remote-backup')}
         />
         <List.Item
+          title={t('plan.sync.title')}
+          description={t('plan.sync.subtitle')}
+          left={(props) => <List.Icon icon={'download'} {...props} />}
+          onPress={() => push('/settings/backup-and-restore/plan-sync')}
+        />
+        <List.Item
           title={t('backup.plaintext_export.title')}
           description={t('backup.plaintext_export.subtitle')}
           left={(props) => <List.Icon icon={'description'} {...props} />}
